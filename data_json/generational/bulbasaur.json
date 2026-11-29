@@ -1,0 +1,24 @@
+{
+  "1": {
+    "level": ["tackle", "growl", "leechseed", "vinewhip", "poisonpowder", "sleep_powder", "razor_leaf"],
+    "tm": ["mega_drain", "toxic", "double_team", "rest", "substitute"],
+    "event": [],
+    "transfer": []
+  },
+  "2": {
+    "level": ["tackle", "growl", "leechseed", "vinewhip", "poisonpowder", "sleep_powder", "razor_leaf"],
+    "egg": ["charm", "curse", "petal_dance", "safeguard", "skull_bash"],
+    "tm": ["sunny_day", "solar_beam"],
+    "tutor": [],
+    "event": [],
+    "transfer": []
+  },
+  "3": {
+    "level": ["tackle", "growl", "leechseed", "vinewhip", "poisonpowder", "sleep_powder", "razor_leaf"],
+    "egg": ["charm", "curse", "petal_dance", "safeguard", "skull_bash"],
+    "tm": ["sunny_day", "solar_beam"],
+    "tutor": ["frenzy_plant"],
+    "event": [],
+    "transfer": []
+  }
+}

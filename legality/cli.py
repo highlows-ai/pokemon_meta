@@ -1,9 +1,7 @@
 import argparse
 from .engine import (
-    get_connection,
     legal_moves,
     is_move_legal,
-    sources_for_move,
     illegal_moves
 )
 
@@ -11,29 +9,32 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("pokemon")
     parser.add_argument("--move", help="Check legality of a specific move")
-    parser.add_argument("--sources", action="store_true", help="Show sources for a move")
     parser.add_argument("--check", nargs="+", help="Check legality of a list of moves")
-    parser.add_argument("--gen", type=int, help="Specify generation")
+    parser.add_argument("--gen", type=int, required=True, help="Specify generation")
     args = parser.parse_args()
 
-    conn = get_connection()
+    pokemon = args.pokemon
+    gen = args.gen
 
+    # Check multiple moves
     if args.check:
-        illegals = illegal_moves(conn, args.pokemon, args.check)
-        print("Illegal:", illegals if illegals else "All moves legal")
+        illegals = illegal_moves(pokemon, args.check, gen)
+        if illegals:
+            print("Illegal:", illegals)
+        else:
+            print("All moves legal")
+        return
 
-    elif args.move and args.sources:
-        print(sources_for_move(conn, args.pokemon, args.move, args.gen))
+    # Check a single move
+    if args.move:
+        legal = is_move_legal(pokemon, args.move, gen)
+        print(f"{pokemon} / {args.move}: {'LEGAL' if legal else 'ILLEGAL'}")
+        return
 
-    elif args.move:
-        legal = is_move_legal(conn, args.pokemon, args.move, args.gen)
-        print(f"{args.pokemon} / {args.move}: {'LEGAL' if legal else 'ILLEGAL'}")
-
-    else:
-        for name, source, generation in legal_moves(conn, args.pokemon, args.gen):
-            print(f"{name} ({source}, Gen {generation})")
-
-    conn.close()
+    # Default: list all legal moves (level-up + egg)
+    moves = legal_moves(pokemon, gen)
+    for move, source in moves:
+        print(f"{move} ({source})")
 
 if __name__ == "__main__":
     main()

@@ -1,146 +1,64 @@
-import sqlite3
-from pathlib import Path
+from .db import get_connection
 
-DB_PATH = Path(__file__).resolve().parent.parent / "db" / "pokemon.db"
+def normalize_move(move):
+    return move.lower() .replace("-", "").replace("_", "")
 
-def get_connection():
-    return sqlite3.connect(DB_PATH)
-
-def get_pokemon_id(conn, name: str) -> int | None:
+def exists_in_table(table, pokemon, move):
+    conn = get_connection()
     cur = conn.cursor()
-    cur.execute("SELECT id FROM pokemon WHERE name = ?", (name,))
+
+    normalized_move = normalize_move(move)
+    normalized_pokemon = pokemon.lower().strip()
+
+    cur.execute(f"""
+        SELECT 1 FROM {table}
+        WHERE LOWER(TRIM(pokemon_id)) = ?
+          AND REPLACE(REPLACE(TRIM(LOWER(move_id)), '-', ''), '_', '') = ?
+        LIMIT 1
+    """, (normalized_pokemon, normalized_move))
+
     row = cur.fetchone()
-    return row[0] if row else None
+    conn.close()
+    return row is not None
 
-def get_move_id(conn, name: str) -> int | None:
-    cur = conn.cursor()
-    cur.execute("SELECT id FROM moves WHERE name = ?", (name,))
-    row = cur.fetchone()
-    return row[0] if row else None
+def is_move_legal(pokemon, move, gen):
+    """
+    Custom meta legality:
+    - Level-up moves are legal.
+    - Egg moves are legal.
+    - All other sources (TM/TR, tutor, event, transfer) are illegal.
+    """
 
-def legal_moves(conn, pokemon_name: str, gen: int | None = None):
-    pid = get_pokemon_id(conn, pokemon_name)
-    if pid is None:
-        return []
+    g = f"g{gen}"
 
-    cur = conn.cursor()
-
-    if gen is None:
-        cur.execute("""
-            SELECT m.name, l.source, l.generation
-            FROM learnsets l
-            JOIN moves m ON l.move_id = m.id
-            WHERE l.pokemon_id = ?
-            ORDER BY m.name
-        """, (pid,))
-    else:
-        cur.execute("""
-            SELECT m.name, l.source, l.generation
-            FROM learnsets l
-            JOIN moves m ON l.move_id = m.id
-            WHERE l.pokemon_id = ? AND l.generation = ?
-            ORDER BY m.name
-        """, (pid, gen))
-
-    return cur.fetchall()
-
-def is_move_legal(conn, pokemon_name: str, move_name: str, gen: int | None = None) -> bool:
-    if gen is None:
-        gen = 9
-
-    if direct_move_legal(conn, pokemon_name, move_name, gen):
+    # Level-up moves
+    if exists_in_table(f"learnsets_{g}_level", pokemon, move):
         return True
 
-    return is_move_transfer_legal(conn, pokemon_name, move_name, gen)
+def illegal_moves(pokemon, moves, gen):
+    illegals = []
+    for move in moves:
+        if not is_move_legal(pokemon, move, gen):
+            illegals.append(move)
+    return illegals
 
-def direct_move_legal(conn, pokemon_name: str, move_name: str, gen: int) -> bool:
-    pid = get_pokemon_id(conn, pokemon_name)
-    mid = get_move_id(conn, move_name)
-    if pid is None or mid is None:
-        return False
+def legal_moves(pokemon, gen):
+    conn = get_connection()
+    cursor = conn.cursor()
 
-    cur = conn.cursor()
-    cur.execute("""
-        SELECT 1
-        FROM learnsets
-        WHERE pokemon_id = ? AND move_id = ? AND generation = ?
-        LIMIT 1
-    """, (pid, mid, gen))
-    return cur.fetchone() is not None
+    g = f"g{gen}"
 
-def sources_for_move(conn, pokemon_name: str, move_name: str, gen: int | None = None):
-    pid = get_pokemon_id(conn, pokemon_name)
-    mid = get_move_id(conn, move_name)
-    if pid is None or mid is None:
-        return []
+    results = []
 
-    cur = conn.cursor()
+    # Level-up moves
+    cur.execute(f"SELECT move_id FROM learnsets_{g}_level WHERE pokemon_id = ?", (pokemon,))
+    for (move) in cur. fetchall():
+        results.append((move, "level"))
 
-    if gen is None:
-        cur.execute("""
-            SELECT source, generation
-            FROM learnsets
-            WHERE pokemon_id = ? AND move_id = ?
-            ORDER BY generation
-        """, (pid, mid))
-    else:
-        cur.execute("""
-            SELECT source, generation
-            FROM learnsets
-            WHERE pokemon_id = ? AND move_id = ? AND generation = ?
-            ORDER BY generation
-        """, (pid, mid, gen))
+    # Egg moves
+    cur.execute(f"SELECT move_id FROM learnsets_{g}_egg WHERE pokemon_id = ?", (pokemon,))
+    for (move,) in cur.fetchall():
+        results.append((move, "egg"))
 
-    return cur.fetchall()
-
-def illegal_moves(conn, pokemon_name: str, moves: list[str], gen: int | None = None):
-    return [
-        move for move in moves
-        if not is_move_legal(conn, pokemon_name, move, gen)
-    ]
-
-TRANSFERABLE_SOURCES = {
-    "tm": True,
-    "tutor": True,
-    "egg": True,
-    "event": True,
-    "level": True,
-    "dreamworld": True,
-    "vc": True,
-    "tr": False,
-    "special": False,
-}
-
-def can_transfer(conn, from_gen: int, to_gen: int) -> bool:
-    cur = conn.cursor()
-    cur.execute("""
-        SELECT allowed
-        FROM transfers
-        WHERE from_gen = ? AND to_gen = ?
-    """, (from_gen, to_gen))
-    row = cur.fetchone()
-    return bool(row[0]) if row else False
-
-def is_move_transfer_legal(conn, pokemon_name: str, move_name: str, target_gen: int) -> bool:
-    pid = get_pokemon_id(conn, pokemon_name)
-    mid = get_move_id(conn, move_name)
-    if pid is None or mid is None:
-        return False
-
-    cur = conn.cursor()
-    cur.execute("""
-        SELECT source, generation
-        FROM learnsets
-        WHERE pokemon_id = ? AND move_id = ?
-    """, (pid, mid))
-
-    rows = cur.fetchall()
-
-    for source, gen in rows:
-        if not TRANSFERABLE_SOURCES.get(source, False):
-            continue
-
-        if can_transfer(conn, gen, target_gen):
-            return True
-
-    return False
+    conn.close()
+    return rows
