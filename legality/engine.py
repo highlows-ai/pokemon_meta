@@ -62,3 +62,48 @@ def legal_moves(pokemon, gen):
 
     conn.close()
     return rows
+
+def provenance(pokemon, move, gen):
+    """
+    Return detailed legality provenance information.
+    """
+
+    g = f"g{gen}"
+
+    source_tables = [
+        ("level", f"learnsets_{g}_level"),
+        ("egg", f"learnsets_{g}_egg"),
+        ("tm", f"learnsets_{g}_tm"),
+        ("tutor", f"learnsets_{g}_tutor"),
+        ("event", f"learnsets_{g}_event"),
+        ("transfer", f"learnsets_{g}_transfer"),
+    ]
+
+    for source, table in source_tables:
+        if exists_in_table(table, pokemon, move):
+
+            legal = source in ("level", "egg")
+
+            return {
+                "pokemon": pokemon,
+                "move": move,
+                "generation": gen,
+                "legal": legal,
+                "source": source,
+                "table": table,
+                "rule": (
+                    f"{source} moves are legal in this meta"
+                    if legal
+                    else f"{source} moves are not legal in this meta"
+                )
+            }
+
+    return {
+        "pokemon": pokemon,
+        "move": move,
+        "generation": gen,
+        "legal": False,
+        "source": None,
+        "table": None,
+        "rule": "Move not found in any generation table"
+    }
