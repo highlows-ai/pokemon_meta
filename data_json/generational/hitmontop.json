@@ -1,0 +1,26 @@
+{
+  "5": {
+    "level": [
+      "quickattack",
+      "agility"
+    ],
+
+    "egg": [
+      "helpinghand",
+      "endure",
+      "machpunch"
+    ],
+
+    "tutor": [
+      "rapidspin"
+    ],
+
+    "tm": [
+      "protect"
+    ],
+
+    "event": [],
+
+    "transfer": []
+  }
+}
